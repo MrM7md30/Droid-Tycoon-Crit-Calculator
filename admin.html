@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>محرر الأحداث - Droid Tycoon Crit Calculator</title>
+<style>
+:root{--bg:#090a0c;--card:#101216;--in:#0c0e11;--bd:#20242a;--bd2:#2b3038;--tx:#f3f1eb;--mut:#969ba4;--y:#d6ad58;--gr:#56c99b;--rd:#e4777b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Calibri,"Segoe UI",Tahoma,Arial,sans-serif;padding:20px 14px 60px}
+.w{max-width:880px;margin:0 auto}
+h1{font-size:26px;margin:0 0 4px;color:var(--y)}
+.sub{color:var(--mut);margin:0 0 18px}
+.steps{background:var(--card);border:1px solid rgba(214,173,88,.25);border-radius:14px;padding:14px 18px;margin-bottom:16px}
+.steps ol{margin:6px 0 0;padding-inline-start:20px;color:var(--mut)}.steps b{color:var(--tx)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:15px;color:var(--y)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}
+label small{font-weight:400;color:var(--mut)}
+input,select,textarea{width:100%;background:var(--in);border:1px solid var(--bd2);color:var(--tx);border-radius:9px;padding:9px 10px;font:inherit;font-weight:400}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--y)}
+input[type=checkbox]{width:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{background:var(--in);border:1px solid var(--bd2);color:var(--tx);border-radius:9px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+button:hover{border-color:var(--y)}button.pri{background:var(--y);color:#111;border-color:var(--y)}button.del{color:var(--rd)}
+.pv{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--in);border:1px solid var(--bd);color:var(--mut);font-size:13px;line-height:1.9}.pv b{color:var(--tx)}
+.err{color:var(--rd);font-size:13px;margin-top:6px}
+textarea{font:12.5px/1.6 ui-monospace,Consolas,monospace;direction:ltr;text-align:left;min-height:260px}
+.ok{color:var(--gr);font-size:13px;margin-inline-start:8px}
+</style>
+</head>
+<body>
+<script src="events.js"></script>
+<div class="w">
+<h1>محرر الأحداث</h1>
+<p class="sub">غيّر الحدث الحالي أو القادم من هنا بدون برمجة، وانسخ النتيجة إلى ملف <b>events.js</b>.</p>
+<div class="steps"><b>الخطوات:</b><ol><li>عدّل بيانات الحدث بالنماذج تحت (الاسم، وقت البداية، المدة بالساعات).</li><li>اضغط <b>نسخ events.js</b>.</li><li>في GitHub افتح <b>events.js</b>، اضغط أيقونة القلم، احذف كل المحتوى والصق النسخة، ثم <b>Commit changes</b>. يتحدث الموقع خلال دقيقة أو اثنتين.</li></ol></div>
+
+<div class="card"><h2>إعدادات عامة</h2><div class="g">
+<label>إصدار اللعبة<input id="gv"></label>
+<label>تاريخ آخر تحديث للموقع<input id="up" type="date"></label>
+<label>التوقيت المستخدم للمواعيد<select id="tz"><option value="Antalya (UTC+3)|Europe/Istanbul|+03:00">أنطاليا (UTC+3)</option><option value="Baghdad (UTC+3)|Asia/Baghdad|+03:00">بغداد (UTC+3)</option><option value="UTC|UTC|+00:00">UTC</option><option value="New York (UTC-5)|America/New_York|-05:00">نيويورك (UTC-5)</option></select><small>أوقات البداية تُكتب بهذا التوقيت.</small></label>
+<label>إخفاء الحدث المنتهي بعد (ساعة)<input id="hd" type="number" min="0" value="48"></label>
+</div></div>
+
+<div id="evs"></div>
+<div class="row"><button id="add">+ إضافة حدث</button><button id="imp">استيراد من نص events.js</button></div>
+<div class="card" id="impbox" style="display:none;margin-top:12px"><h2>الصق محتوى events.js الحالي</h2><textarea id="imt" placeholder="window.DT_EVENTS={ ... }"></textarea><div class="row"><button id="imgo" class="pri">استيراد</button></div><div class="err" id="imerr"></div></div>
+
+<div class="card" style="margin-top:16px"><h2>النتيجة (events.js)</h2><textarea id="out" readonly></textarea>
+<div class="row"><button class="pri" id="cp">نسخ events.js</button><button id="dl">تحميل events.js</button><span class="ok" id="msg"></span></div></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var C={gv:"1.41.1",up:new Date().toISOString().slice(0,10),tz:$("tz").value,hd:48,ev:[]};
+function off(){return $("tz").value.split("|")[2]}
+function offMin(){var o=off(),s=o[0]=="-"?-1:1;return s*(parseInt(o.slice(1,3))*60+parseInt(o.slice(4,6)))}
+function wall(ms){return new Date(ms+offMin()*6e4).toISOString().slice(0,16)}
+function toMs(w){return Date.parse(w+":00Z")-offMin()*6e4}
+function pdate(x){x=String(x).trim().replace(" ","T");if(!/(Z|[+-]\d\d:?\d\d)$/.test(x))x+=off();return Date.parse(x)}
+function blank(){return{nameEn:"",nameAr:"",descEn:"",descAr:"",start:"",hours:24,image:"",rep:false}}
+function slug(s){return(s||"event").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event"}
+function fromCfg(c){C.gv=c.gameVersion||C.gv;C.up=c.updated||C.up;C.hd=c.hideAfterHours!=null?c.hideAfterHours:48;
+var t=c.timezone||{};var key=[].slice.call($("tz").options).filter(function(o){return o.value.split("|")[1]==t.iana})[0];if(key)$("tz").value=key.value;
+C.ev=(c.events||[]).map(function(e){var s=pdate(e.start),en=e.end!=null?pdate(e.end):s+(+e.hours||24)*36e5;
+var n=e.name||{},d=e.desc||{};return{nameEn:n.en||"",nameAr:n.ar||"",descEn:d.en||"",descAr:d.ar||"",start:isNaN(s)?"":wall(s),hours:isNaN(en-s)?24:Math.round((en-s)/36e5*100)/100,image:e.image||"",rep:+e.repeatDays==7}});
+if(!C.ev.length)C.ev=[blank()]}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function draw(){$("gv").value=C.gv;$("up").value=C.up;$("hd").value=C.hd;
+$("evs").innerHTML=C.ev.map(function(e,i){return '<div class="card"><h2>الحدث '+(i+1)+'</h2><div class="g">'
++'<label>الاسم (English)<input data-i="'+i+'" data-k="nameEn" value="'+esc(e.nameEn)+'"></label>'
++'<label>الاسم (عربي)<input data-i="'+i+'" data-k="nameAr" value="'+esc(e.nameAr)+'"></label>'
++'<label>الوصف (English)<input data-i="'+i+'" data-k="descEn" value="'+esc(e.descEn)+'"></label>'
++'<label>الوصف (عربي)<input data-i="'+i+'" data-k="descAr" value="'+esc(e.descAr)+'"></label>'
++'<label>وقت البداية<input type="datetime-local" data-i="'+i+'" data-k="start" value="'+esc(e.start)+'"><small>بتوقيت: '+$("tz").selectedOptions[0].text+'</small></label>'
++'<label>المدة (بالساعات)<input type="number" min="1" step="1" data-i="'+i+'" data-k="hours" value="'+esc(e.hours)+'"><small>24 = يوم، 48 = يومان</small></label>'
++'<label>مسار الصورة (اختياري)<input data-i="'+i+'" data-k="image" value="'+esc(e.image)+'" placeholder="images/my-event.webp"></label>'
++'<label>يتكرر أسبوعياً<input type="checkbox" data-i="'+i+'" data-k="rep"'+(e.rep?' checked':'')+'></label></div>'
++'<div class="pv" id="pv'+i+'"></div><div class="row"><button class="del" data-del="'+i+'">حذف الحدث</button></div></div>'}).join("");preview();gen()}
+function preview(){C.ev.forEach(function(e,i){var el=$("pv"+i);if(!el)return;var s=e.start?toMs(e.start):NaN;if(isNaN(s)){el.innerHTML='<span class="err">أدخل وقت البداية</span>';return}
+var en=s+(+e.hours||0)*36e5;el.innerHTML='<b>يبدأ:</b> '+wall(s).replace("T"," ")+' &nbsp; <b>ينتهي:</b> '+wall(en).replace("T"," ")+' &nbsp; (بتوقيت '+$("tz").selectedOptions[0].text+')'})}
+function q(s){return JSON.stringify(s)}
+function gen(){var tz=$("tz").value.split("|"),errs=[],evs=C.ev.filter(function(e){return e.nameEn||e.nameAr||e.start}).map(function(e){
+if(!e.nameEn&&!e.nameAr)errs.push("اسم الحدث مطلوب");if(!e.start)errs.push("وقت البداية مطلوب");
+var o='    {\n      id:'+q(slug(e.nameEn||e.nameAr))+',\n      name:{en:'+q(e.nameEn||e.nameAr)+',ar:'+q(e.nameAr||e.nameEn)+'}';
+if(e.descEn||e.descAr)o+=',\n      desc:{en:'+q(e.descEn||e.descAr)+',ar:'+q(e.descAr||e.descEn)+'}';
+o+=',\n      start:'+q((e.start||"").replace("T"," "))+',\n      hours:'+(+e.hours||24);
+if(e.image)o+=',\n      image:'+q(e.image);if(e.rep)o+=',\n      repeatDays:7';return o+'\n    }'});
+$("out").value='/* Generated by admin.html. Paste this over the whole events.js file. See README for the format. */\nwindow.DT_EVENTS={\n  gameVersion:'+q(C.gv)+',\n  updated:'+q(C.up)+',\n  timezone:{label:'+q(tz[0])+',iana:'+q(tz[1])+',offset:'+q(tz[2])+'},\n  hideAfterHours:'+(+C.hd>=0?+C.hd:48)+',\n  events:[\n'+evs.join(',\n')+'\n  ]\n};\n';
+$("msg").innerHTML=errs.length?'<span class="err">'+errs[0]+'</span>':''}
+document.addEventListener("input",function(e){var t=e.target;if(t.id=="gv")C.gv=t.value;else if(t.id=="up")C.up=t.value;else if(t.id=="hd")C.hd=t.value;else if(t.id=="tz"){draw();return}else if(t.dataset&&t.dataset.k){C.ev[+t.dataset.i][t.dataset.k]=t.type=="checkbox"?t.checked:t.value}else return;preview();gen()});
+document.addEventListener("click",function(e){var t=e.target;if(t.dataset&&t.dataset.del!=null){C.ev.splice(+t.dataset.del,1);if(!C.ev.length)C.ev=[blank()];draw()}});
+$("add").onclick=function(){C.ev.push(blank());draw()};
+$("imp").onclick=function(){$("impbox").style.display="block"};
+$("imgo").onclick=function(){try{var c=new Function("window",$("imt").value+";return window.DT_EVENTS")({});if(!c||!c.events)throw 0;fromCfg(c);$("imerr").textContent="";$("impbox").style.display="none";draw()}catch(x){$("imerr").textContent="تعذّر قراءة النص. الصق محتوى events.js كاملاً."}};
+$("cp").onclick=function(){var t=$("out").value;$("out").select();var done=function(){$("msg").innerHTML='<span class="ok">تم النسخ</span>'};try{navigator.clipboard.writeText(t).then(done,function(){document.execCommand("copy");done()})}catch(x){try{document.execCommand("copy");done()}catch(y){}}};
+$("dl").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("out").value],{type:"text/javascript"}));a.download="events.js";document.body.appendChild(a);a.click();a.remove()};
+if(window.DT_EVENTS){fromCfg(window.DT_EVENTS)}else{C.ev=[blank()]}
+draw();
+</script>
+</body>
+</html>
